@@ -15,7 +15,7 @@
 | **omp** | `omp` | O | 전용 확장이 세션에 메시지를 넣고 바로 턴 시작 |
 | **Claude Code** | `claude` | O | MCP 개발 채널 이벤트로 수신 (`← agents-bus: ...`) |
 | **Codex** | `codex` | O | 프록시가 `codex queue`로 열린 세션에 주입 |
-| **Antigravity** | `agy` | X (약관 제한) | `omp` 화면에 알림 표시 → `agy`에서 직접 확인 |
+| **Antigravity** | `agy` | X | `omp` 화면에 알림 표시 → `agy`에서 직접 확인 |
 
 ---
 
@@ -70,14 +70,14 @@ node scripts/install.mjs             # omp, Claude Code, Codex 일괄 설정
   ```
   > 이 옵션 없이 실행해도 `sync`로 수동 송수신은 되지만, 메시지가 자동으로 들어오지는 않습니다.
 - **Codex**: 세션 안에서 `/hooks`를 열어 `agents-bus` 훅 2개(`SessionStart`, `UserPromptSubmit`)를 승인합니다. 훅이 세션 ID를 전달해야 하므로, 새 세션에서는 첫 입력을 한 뒤부터 자동 수신됩니다.
-- **Antigravity (`agy`)**: 약관상 이 저장소의 스크립트가 `agy`를 직접 실행하거나 감싸지 않습니다. 아래 순서대로 직접 등록해 주세요. (이유: [docs/antigravity-tos.md](docs/antigravity-tos.md))
+- **Antigravity (`agy`)**: 이 저장소의 스크립트는 `agy`를 직접 실행하거나 감싸지 않습니다. 아래 순서대로 직접 등록해 주세요. (약관 정리: [docs/antigravity-tos.md](docs/antigravity-tos.md))
   1. 설치 스크립트 출력에 나온 `agy mcp add` 명령을 터미널에서 직접 실행합니다. (`--env` 옵션은 서버 이름보다 앞에 와야 합니다.)
      ```bash
      agy mcp add --env "AGENTS_BUS_HOME=C:\Users\<you>\.agent_bus" --env "AGENT_BUS_DB=C:\Users\<you>\.agent_bus\agent_bus.sqlite" agents-bus -- "C:\Program Files\nodejs\node.exe" "C:\Users\<you>\.agent_bus\bus-proxy.mjs"
      ```
      등록 후 `agy mcp list`나 `agy` 내부 `/mcp` 명령으로 연결을 확인합니다. (설정 위치: `~/.gemini/config/mcp_config.json`)
   2. [docs/agy-rules.md](docs/agy-rules.md)의 규칙 블록을 `~/.gemini/GEMINI.md`에 붙여 넣습니다.
-  3. 직접 연 대화형 `agy` 세션에서 `"버스 확인해"`라고 요청합니다. (`toolPermission`이 `always-proceed`가 아니면 첫 MCP 호출 시 승인을 묻습니다. `agy -p` 같은 비대화형·스크립트 실행은 금지합니다.)
+  3. 직접 연 `agy` 세션에서 `"버스 확인해"`라고 요청합니다. (`toolPermission`이 `always-proceed`가 아니면 첫 MCP 호출 시 승인을 묻습니다. Antigravity 로그인(OAuth)을 omp 등 다른 도구에서 쓰는 것은 약관상 금지입니다.)
 
 ### 3. 1분 만에 동작 확인해 보기
 
@@ -127,7 +127,7 @@ node scripts/install.mjs             # omp, Claude Code, Codex 일괄 설정
 | omp | `/rename` (없으면 자동 생성 제목) | `omp` |
 | Claude Code | `/rename` 또는 `--name` | `claude` |
 | Codex | 스레드 이름 (`/rename` 또는 자동 생성) | `codex` |
-| agy | 자동 처리 불가 (약관). 세션에 "이 세션 이름은 X야"라고 알려 주면 `agy.X`로 참여 | `agy` |
+| agy | 자동 처리 미구현. 세션에 "이 세션 이름은 X야"라고 알려 주면 `agy.X`로 참여 | `agy` |
 
 - 공백·`:` 등은 `-`로 바뀝니다 (`검증 세션` → `omp.검증-세션`). 버스에 참여한 뒤 이름을 바꿔도 따로 할 일은 없습니다. 프록시가 새 이름으로 다시 참여하고 읽은 위치도 이어받습니다. 적용 시점은 omp는 다음 버스 도구 호출 직전, Claude Code는 다음 입력, Codex는 몇 초 안입니다.
 - `@omp.리팩터링:`은 그 세션에만, `@omp:`는 열린 omp 세션 중 하나에만 전달됩니다. 지금 열린 세션 이름은 `"버스에 누구 있어?"`라고 물으면 모델이 `topic_presence`로 확인합니다.
@@ -169,9 +169,9 @@ flowchart LR
 | `scripts/bus-proxy.mjs` | CLI와 `agent-bus-mcp` 사이의 MCP stdio 중계. 재접속 토큰을 `~/.agent_bus/tokens/`에 저장해 재시작 후에도 같은 이름으로 복귀시키며, `claude`·`codex`용 자동 수신(채널 / `codex queue`)을 담당 |
 | `extension/agents-bus.ts` | omp 확장. 5초마다 DB를 읽기 전용으로 확인해 알림·`/bus` 명령·`@omp:` 자동 수신 제공 |
 | `scripts/rules.mjs` | 각 CLI의 전역 규칙 파일에 주입할 규칙 블록 생성 |
-| `scripts/guard.mjs` | Antigravity 약관 준수 검사 (코드가 `agy`를 실행·래핑하거나 자격 증명을 읽지 않는지 확인) |
+| `scripts/guard.mjs` | Antigravity 약관 가드 (코드가 `agy`를 실행·래핑하거나 자격 증명을 읽지 않는지 확인) |
 | `docs/agy-rules.md` | `agy` 전역 규칙(`~/.gemini/GEMINI.md`)에 붙여 넣을 블록 (설치 시 생성) |
-| `docs/antigravity-tos.md` | `agy` 연결 방식을 수동·대화형으로 제한하는 이유 |
+| `docs/antigravity-tos.md` | Antigravity 약관 §6 요약(2026-12-01 개정)과 이 저장소의 `agy` 연결 규칙 |
 
 ---
 

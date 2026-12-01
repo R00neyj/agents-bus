@@ -50,6 +50,8 @@ status: done
 - [FAQ](https://antigravity.google/docs/faq): `agy -p`는 직접 스크립팅/CI 용도. 제3자 에이전트가 `agy`를 감싸는 것은 개인 요금제에서 미지원.
 - [Google 직원 답변](https://discuss.ai.google.dev/t/tos-clarification-dsh-antigravity-acp/199574): 로컬 로그인 파일 읽기, `agy` 래핑, 워커 풀은 위험. 대안은 Gemini API 키.
 
+> 2026-12-01 갱신: 약관 §6이 개정되어 위 FAQ·직원 답변 내용 중 `agy -p`·ACP·subagent 호출 금지 부분은 더 이상 맞지 않음. 자격 증명 직접 사용, raw model proxy, 계정 공유는 계속 금지. 현재 내용은 [docs/antigravity-tos.md](../docs/antigravity-tos.md)
+
 ## 5. Target outcome
 
 - omp, claude, codex, agy가 같은 팀에서 서로 메시지를 보내고 받는다.

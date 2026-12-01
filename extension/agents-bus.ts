@@ -13,7 +13,7 @@ import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 
 /** CLI name; a named session is `<CLI>.<session name>` on the bus. */
 const CLI = process.env.AGENTS_BUS_PEER || "omp";
-// The peer that never gets messages pushed into its session (terms of service): the user is told here instead.
+// The peer that never gets messages pushed into its session (no push route exists for it): the user is told here instead.
 const NOTIFY_FOR = process.env.AGENTS_BUS_NOTIFY_FOR || "agy"; // guard:allow
 const BUS_HOME = process.env.AGENTS_BUS_HOME || join(homedir(), ".agent_bus");
 const DB_PATH = process.env.AGENT_BUS_DB || join(BUS_HOME, "agent_bus.sqlite");

@@ -57,10 +57,11 @@ Add one line each time a stage ends or the direction changes. Link the supportin
 | 2026-11-24 | 10 Prototype | agy 확인 완료: `@agy:` 메시지에 omp 화면 알림, agy 새 세션 첫 입력에 시키지 않아도 `sync`·요약, 요청 없는 메시지에 답장 안 함, agy 답장이 omp 세션에 저절로 들어가 턴 시작. Codex CLI 자동 전달(`codex queue`) 실제 확인은 보류: 사용자가 Codex 모델을 omp에서 쓸 수 있어 급하지 않음(agy는 omp에서 쓰면 약관 위반이라 별도 CLI가 필요). 코드와 훅은 남겨 둠 | [10-prototype.md](10-prototype.md#implementation-scope) |
 | 2026-11-24 | 10 Prototype | agy 자동 참여 장치(`PreInvocation` 훅으로 새 메시지 알림, `schedule`, `Stop` 훅 대기)는 2026-12-02 이후로 보류. 구독 로그인에서는 다른 에이전트·자동 루프·대기열이 agy를 움직이는 것이 개인 용도라도 금지(Google 답변 2026-11-12). Google이 12월 2일 "첫 단계"를 예고해 정책이 바뀔 수 있음. 그때까지 agy는 사람이 "버스 확인해"로 받음 | [antigravity-cli#1493](https://github.com/google-antigravity/antigravity-cli/issues/1493), [Logan Kilpatrick 2026-11-20](https://twitter.com/OfficialLoganK/status/2123657759896007035) |
 | 2026-11-24 | 10 Prototype | 세션 이름 주소: 같은 CLI 여러 세션이 피어 이름 하나를 공유해 커서·깨우기가 섞이던 문제 해결. 이름 있는 세션은 `CLI.세션이름`. 이름 전달: omp는 확장이 모든 버스 도구 호출에 `agents_bus_session` 인자를 붙임(omp는 MCP 서버를 공유 데몬에서 띄워 프록시가 세션을 구분 못 함, 부모 pid 방식 불가 확인), Claude는 `UserPromptSubmit` mcp_tool 훅의 `session_title`, Codex는 프록시가 `session_index.jsonl` 스레드 이름 조회, agy는 규칙 안내만. 참여 뒤 이름이 바뀌면 프록시가 재참여하고 읽은 위치(cursor)를 이어받음, 그동안 클라이언트 요청은 보류. `@omp.X:`는 그 세션만, `@omp:`는 한 세션만. 실제 omp RPC(`omp.첫-이름`→`omp.후속-이름`)·Claude `-p --name`(`claude.클로드-검증`)으로 확인, Codex는 테스트만 | [README.md](../README.md#같은-cli를-여러-개-띄울-때-세션-이름) |
+| 2026-12-01 | - | Antigravity 약관 §6 개정 확인: 수정하지 않은 `agy`를 ACP·다른 하니스의 tool/subagent·headless(`agy -p`)·MCP·hooks로 쓰는 것은 허용, OAuth를 제3자 도구에서 직접 쓰기·raw model proxy·계정 공유는 계속 금지, 위반 시 Antigravity만 정지. 결과: omp에서 Gemini를 Antigravity 로그인으로 쓰는 것은 여전히 불가. 이 저장소는 구조와 guard를 그대로 두고(버스가 CLI를 실행하지 않음, 자격 증명 미접근) 문서만 갱신 | [docs/antigravity-tos.md](../docs/antigravity-tos.md), [약관](https://antigravity.google/terms), [Varun Mohan 발표](https://x.com/_mohansolo/status/2127598572006744189) |
 
 ## Open questions
 
 Once answered, move to the decision log and delete here.
 
 - 세션 시작 규칙(참여·sync 요약)을 실제 claude/codex/omp 세션이 따르는지 사용성 테스트에서 확인 ([02-spec.md F-06](02-spec.md#f-06))
-- 2026-12-02 Google 발표 확인 후 agy 자동 참여 방식 결정: 구독을 다른 도구에서 허용하면 omp에서 Gemini 사용(agy 전용 장치 불필요), 아니면 `PreInvocation` 훅(메시지당 한 번만 알림, 사람 입력 필요). `schedule`·`Stop` 훅 대기는 구독 로그인에서 쓰지 않음
+- agy 자동 참여 방식 결정: 2026-12-01 개정 약관이 hooks와 headless 사용을 허용하므로 11-24에 보류한 `PreInvocation` 훅·`schedule`·`Stop` 훅 대기를 다시 검토할 수 있음. "raw model proxy" 경계는 약관에 정의되지 않음
