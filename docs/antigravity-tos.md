@@ -1,6 +1,6 @@
 # Antigravity (agy) terms of service constraints
 
-This repository connects Antigravity to the bus in exactly one way: **you** open an `agy` session, and that session calls the bus as an MCP tool.
+This repository connects Antigravity to the bus in two ways, both inside an `agy` session **you** open: the session calls the bus as an MCP tool, and (optional, F-09) its own hooks add new `@agy:` messages to the conversation.
 
 ## What the terms say (checked 2026-12-01)
 
@@ -19,7 +19,8 @@ The terms do not define where "subagent" ends and "raw model proxy" begins. This
 - Using Antigravity sign-in (OAuth) as a model inside omp or another third-party tool stays prohibited.
 - No code reads Antigravity credential files, rotates accounts, or calls its API. These are prohibited by section 6.
 - No code here starts, wraps or drives `agy`. Section 6 no longer forbids calling `agy -p` as a subagent, but the bus does not launch any CLI (out of scope, see [the brief](../.workflow/01-brief.md#7-out-of-scope)). `scripts/install.mjs` only prints the `agy mcp add ...` command for you to run yourself.
-- The omp notifier reads the bus database only. Antigravity gets no push; it sees messages when you open a session and it calls `sync`.
+- The omp notifier reads the bus database only.
+- The optional delivery hook (`scripts/bus-hook.mjs`, F-09) is configuration through Antigravity's own hooks, which section 6 permits. It reads the bus database and prints text for `agy` to add; it does not start `agy`, read its files beyond the hook input, or send anything to Google. Whether `agy` receives is set in `~/.gemini/config/hooks.json` (`enabled`).
 - `node scripts/guard.mjs` (also the `checks.test` command) fails when code breaks these rules. Mentions in code need a `guard:allow` comment, and spawn-like or credential-like uses are never allowed.
 
 If you want an Antigravity model inside your own harness without the `agy` runtime, use a `GEMINI_API_KEY` or Vertex AI instead of the consumer sign-in.

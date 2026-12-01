@@ -56,6 +56,36 @@ test("install never starts the Antigravity CLI and only prints its command", () 
   assert.match(out, /never starts it/);
 });
 
+test("hook delivery: only with --only, keeps other hooks and the user's enabled flag, uninstall removes only ours", () => {
+  const home = fakeHome();
+  const hooksPath = join(home, ".gemini", "config", "hooks.json");
+  install(["--only", "omp", "--home", home]);
+  assert.equal(existsSync(hooksPath), false, "not part of the default targets");
+
+  const mine = { PostToolUse: [{ matcher: "run_command", hooks: [{ type: "command", command: "echo mine" }] }] };
+  mkdirSync(join(home, ".gemini", "config"), { recursive: true });
+  writeFileSync(hooksPath, JSON.stringify({ mine }));
+  const r = install(["--only", CLI, "--home", home]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  let cfg = JSON.parse(readFileSync(hooksPath, "utf8"));
+  assert.deepEqual(cfg.mine, mine);
+  const ours = cfg["agents-bus"];
+  assert.equal(ours.enabled, true);
+  for (const ev of ["PreInvocation", "Stop"]) {
+    assert.match(ours[ev][0].command, new RegExp(`bus-hook\\.mjs" --peer ${CLI}$`));
+  }
+  assert.ok(existsSync(join(home, ".agent_bus", "bus-hook.mjs")));
+
+  cfg["agents-bus"].enabled = false;
+  writeFileSync(hooksPath, JSON.stringify(cfg));
+  const again = install(["--only", CLI, "--home", home]);
+  assert.match(again.stdout, /\[skip\] hook\s+up to date/);
+  assert.equal(JSON.parse(readFileSync(hooksPath, "utf8"))["agents-bus"].enabled, false, "turning it off stays with the receiving CLI");
+
+  install(["--only", CLI, "--home", home, "--uninstall"]);
+  assert.deepEqual(JSON.parse(readFileSync(hooksPath, "utf8")), { mine });
+});
+
 test("missing rules file is skipped unless --create-rules", () => {
   const home = fakeHome();
   const skipped = install(["--only", "codex", "--home", home]);

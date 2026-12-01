@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// agents-bus installer (F-01, F-06). Registers the agent-bus-mcp proxy with omp, Claude Code and Codex,
-// installs the omp notifier extension and the rule blocks. For Antigravity it only prints the command:
-// this script never starts that CLI (see docs/antigravity-tos.md).
+// agents-bus installer (F-01, F-06, F-09). Registers the agent-bus-mcp proxy with omp, Claude Code and Codex,
+// installs the omp notifier extension and the rule blocks. For Antigravity it prints the MCP command and, only
+// when asked with --only, adds the delivery hook to its hooks file; it never starts that CLI (see docs/antigravity-tos.md).
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -17,10 +17,12 @@ const opt = (name) => {
   return i !== -1 ? argv[i + 1] : undefined;
 };
 
+const HOOK_PEER = "agy"; // guard:allow  (F-09: delivered through its own hooks, never started from here)
+
 if (flag("help")) {
-  console.log(`usage: node scripts/install.mjs [--only omp,claude,codex] [--topic NAME] [--home DIR]
+  console.log(`usage: node scripts/install.mjs [--only omp,claude,codex,${HOOK_PEER}] [--topic NAME] [--home DIR]
                                 [--create-rules] [--dry-run] [--uninstall]
-  --only          limit to some CLIs (default: omp,claude,codex)
+  --only          limit to some CLIs (default: omp,claude,codex; ${HOOK_PEER} adds its delivery hook)
   --topic         topic name written into the rules (default: ${DEFAULT_TOPIC})
   --home          use another home directory (tests)
   --create-rules  create a missing rules file instead of skipping it
@@ -253,6 +255,38 @@ function installHooks(cli) {
   line("ok", "hooks", uninstall ? `removed from ${file}` : `added to ${file}${note}`);
 }
 
+// ---- hook delivery (F-09) --------------------------------------------------------------------
+// The CLI runs bus-hook.mjs on PreInvocation and Stop and adds new messages to its open session. Whether it
+// receives them is that CLI's call: the `enabled` flag of the entry, kept as the user set it on reinstall.
+const hookScript = join(busHome, "bus-hook.mjs");
+const peerHooks = join(home, ".gemini", "config", "hooks.json");
+
+function installPeerHook() {
+  const name = HOOK_PEER;
+  let cfg;
+  try {
+    cfg = readJson(peerHooks);
+  } catch (err) {
+    return line("err", name, `cannot parse ${peerHooks}: ${err.message}. Nothing was changed.`);
+  }
+  const before = JSON.stringify(cfg);
+  if (uninstall) delete cfg[SERVER];
+  else {
+    const handler = { type: "command", command: `"${process.execPath}" "${hookScript}" --peer ${name}`, timeout: 10 };
+    cfg[SERVER] = { enabled: cfg[SERVER]?.enabled ?? true, PreInvocation: [handler], Stop: [handler] };
+  }
+  const src = readFileSync(join(repo, "scripts", "bus-hook.mjs"), "utf8");
+  const scriptSame = existsSync(hookScript) && readFileSync(hookScript, "utf8") === src;
+  if (JSON.stringify(cfg) === before && (uninstall || scriptSame)) return line("skip", "hook", uninstall ? "no agents-bus hook" : "up to date");
+  if (!dryRun) {
+    if (!uninstall) writeFileSync(hookScript, src);
+    mkdirSync(dirname(peerHooks), { recursive: true });
+    writeFileSync(peerHooks, `${JSON.stringify(cfg, null, 2)}\n`);
+  }
+  const state = cfg[SERVER]?.enabled === false ? "  (disabled there; set enabled: true to receive)" : "";
+  line("ok", "hook", uninstall ? `removed from ${peerHooks}` : `added to ${peerHooks}${state}`);
+}
+
 // ---- rules -----------------------------------------------------------------------------------
 function installRules(peer) {
   const file = rulesFiles[peer];
@@ -282,7 +316,8 @@ for (const t of targets) {
   } else if (t === "codex") {
     registerViaCli("codex", "codex");
     installHooks("codex");
-  } else line("err", t, "unknown target (use omp, claude, codex)");
+  } else if (t === HOOK_PEER) installPeerHook();
+  else line("err", t, `unknown target (use omp, claude, codex, ${HOOK_PEER})`);
   if (t in rulesFiles) installRules(t);
 }
 

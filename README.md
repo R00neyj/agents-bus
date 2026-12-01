@@ -15,7 +15,7 @@
 | **omp** | `omp` | O | 전용 확장이 세션에 메시지를 넣고 바로 턴 시작 |
 | **Claude Code** | `claude` | O | MCP 개발 채널 이벤트로 수신 (`← agents-bus: ...`) |
 | **Codex** | `codex` | O | 프록시가 `codex queue`로 열린 세션에 주입 |
-| **Antigravity** | `agy` | X | `omp` 화면에 알림 표시 → `agy`에서 직접 확인 |
+| **Antigravity** | `agy` | △ | agy 훅이 작업 중·작업 끝에 대화로 넣음 (유휴 중엔 다음 입력 때). 훅을 끄면 `omp` 알림 → `agy`에서 직접 확인 |
 
 ---
 
@@ -78,6 +78,7 @@ node scripts/install.mjs             # omp, Claude Code, Codex 일괄 설정
      등록 후 `agy mcp list`나 `agy` 내부 `/mcp` 명령으로 연결을 확인합니다. (설정 위치: `~/.gemini/config/mcp_config.json`)
   2. [docs/agy-rules.md](docs/agy-rules.md)의 규칙 블록을 `~/.gemini/GEMINI.md`에 붙여 넣습니다.
   3. 직접 연 `agy` 세션에서 `"버스 확인해"`라고 요청합니다. (`toolPermission`이 `always-proceed`가 아니면 첫 MCP 호출 시 승인을 묻습니다. Antigravity 로그인(OAuth)을 omp 등 다른 도구에서 쓰는 것은 약관상 금지입니다.)
+  4. (선택) 자동 수신: `node scripts/install.mjs --only agy`로 `~/.gemini/config/hooks.json`에 `agents-bus` 훅을 추가합니다. 받을지는 agy 쪽에서 정합니다. 끄려면 그 항목의 `"enabled"`를 `false`로 바꾸고(재설치해도 유지), `agy` 안 `/hooks`로 상태를 봅니다.
 
 ### 3. 1분 만에 동작 확인해 보기
 
@@ -113,9 +114,9 @@ node scripts/install.mjs             # omp, Claude Code, Codex 일괄 설정
 ### 메시지 받기와 읽음 처리
 
 - **세션 시작 시**: Claude Code·Codex는 CLI가 MCP에 연결되는 즉시 프록시가 `hr-sync`에 자동 참여하므로, 모델이 아무 도구도 부르기 전부터 `@이름:` 메시지를 자동 수신합니다. omp는 확장이 MCP 도구를 직접 부를 수 없어서, 첫 입력 때 확장이 참여 요청을 숨은 메시지로 붙이고 모델이 참여·`sync`를 수행합니다(첫 입력 전에는 수신 안 됨). 참여 뒤 모델이 안 읽은 메시지를 한 줄씩 요약합니다. (건너뛰면 `"버스 확인해"`라고 말하면 됩니다.)
-- **지정 메시지 (`@이름:`)**: 대상 세션이 열려 있으면 자동으로 들어가 모델이 바로 처리합니다 (`omp`, `claude`, `codex`).
+- **지정 메시지 (`@이름:`)**: 대상 세션이 열려 있으면 자동으로 들어가 모델이 바로 처리합니다 (`omp`, `claude`, `codex`, 훅을 켠 `agy`).
 - **전체 공지 / 꺼진 세션**: DB에 보관되어 있다가 다음 `sync` 호출이나 세션 시작 시 전달됩니다.
-- **Antigravity (`agy`)**: 자동 수신 대신 `@agy:` 메시지가 오면 `omp` 화면에 `[bus] 1 new for agy from codex` 알림과 상태줄 `agy: N`이 뜹니다. `agy` 창에서 `"버스 확인해"`라고 시키면 읽습니다.
+- **Antigravity (`agy`)**: 훅(F-09)을 켜 두면 `@agy:` 메시지가 agy가 모델을 부르기 직전이나 작업을 끝낼 때 대화에 들어갑니다. 입력을 기다리는 유휴 중에는 들어가지 않고 다음 입력 때 들어갑니다. 세션 이름이 붙은 agy(`agy.X`) 앞 메시지는 아직 넣지 않습니다. 어느 경우든 `omp` 화면에는 `[bus] 1 new for agy from codex` 알림과 상태줄 `agy: N`이 뜹니다.
 - **읽음 처리**: 모델이 MCP `sync`를 호출할 때만 읽음 처리됩니다. `omp`의 `/bus` 명령은 모델을 거치지 않고 안 읽은 메시지를 미리 보기만 합니다.
 
 ### 같은 CLI를 여러 개 띄울 때 (세션 이름)
@@ -165,9 +166,10 @@ flowchart LR
 
 | 파일 | 역할 |
 | --- | --- |
-| `scripts/install.mjs` | MCP 서버 등록, omp 확장 복사, Codex 훅·규칙 블록 일괄 설치 (`agy`는 명령어 안내만 출력) |
+| `scripts/install.mjs` | MCP 서버 등록, omp 확장 복사, Codex 훅·규칙 블록 일괄 설치 (`agy`는 MCP 명령어 안내, `--only agy`일 때만 훅 등록) |
 | `scripts/bus-proxy.mjs` | CLI와 `agent-bus-mcp` 사이의 MCP stdio 중계. 재접속 토큰을 `~/.agent_bus/tokens/`에 저장해 재시작 후에도 같은 이름으로 복귀시키며, `claude`·`codex`용 자동 수신(채널 / `codex queue`)을 담당 |
 | `extension/agents-bus.ts` | omp 확장. 5초마다 DB를 읽기 전용으로 확인해 알림·`/bus` 명령·`@omp:` 자동 수신 제공 |
+| `scripts/bus-hook.mjs` | agy 훅(`PreInvocation`·`Stop`)이 실행하는 스크립트. DB를 읽기 전용으로 확인해 새 `@agy:` 메시지를 대화에 넣음 (`~/.agent_bus/`에 복사됨) |
 | `scripts/rules.mjs` | 각 CLI의 전역 규칙 파일에 주입할 규칙 블록 생성 |
 | `scripts/guard.mjs` | Antigravity 약관 가드 (코드가 `agy`를 실행·래핑하거나 자격 증명을 읽지 않는지 확인) |
 | `docs/agy-rules.md` | `agy` 전역 규칙(`~/.gemini/GEMINI.md`)에 붙여 넣을 블록 (설치 시 생성) |
